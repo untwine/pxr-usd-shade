@@ -1,0 +1,59 @@
+// Copyright 2016 Pixar
+//
+// Licensed under the terms set forth in the LICENSE.txt file available at
+// https://openusd.org/license.
+//
+
+#ifndef PXR_USDSHADE_H
+#define PXR_USDSHADE_H
+
+#include <pxr/tf/pxr.h>
+#include <pxr/vt/pxr.h>
+#include <pxr/js/pxr.h>
+#include <pxr/sdf/pxr.h>
+#include <pxr/sdr/pxr.h>
+#include <pxr/usd/pxr.h>
+#include <pxr/usdGeom/pxr.h>
+
+#ifdef PXR_PYTHON_SUPPORT_ENABLED
+#include <pxr/boost/python/common.hpp>
+#endif
+
+#define USDSHADE_MAJOR_VERSION @PROJECT_VERSION_MAJOR@
+#define USDSHADE_MINOR_VERSION @PROJECT_VERSION_MINOR@
+#define USDSHADE_PATCH_VERSION @PROJECT_VERSION_PATCH@
+
+#define USDSHADE_VERSION (USDSHADE_MAJOR_VERSION * 10000 \
+                        + USDSHADE_MINOR_VERSION * 100   \
+                        + USDSHADE_PATCH_VERSION)
+
+#define PXR_NS pxr
+#define USDSHADE_INTERNAL_NS pxrInternal_v@PROJECT_VERSION_MAJOR@_@PROJECT_VERSION_MINOR@_@PROJECT_VERSION_PATCH@__pxrReserved__
+#define PXR_NS_GLOBAL ::PXR_NS
+
+namespace USDSHADE_INTERNAL_NS { }
+
+namespace PXR_NS {
+    using namespace USDSHADE_INTERNAL_NS;
+}
+
+// Import direct dependencies into usdShade's internal namespace.
+// This keeps resolution correct if package versions ever drift.
+namespace USDSHADE_INTERNAL_NS {
+    using namespace TF_INTERNAL_NS;
+    using namespace VT_INTERNAL_NS;
+    using namespace JS_INTERNAL_NS;
+    using namespace SDF_INTERNAL_NS;
+    using namespace SDR_INTERNAL_NS;
+    using namespace USD_INTERNAL_NS;
+    using namespace USDGEOM_INTERNAL_NS;
+#ifdef PXR_PYTHON_SUPPORT_ENABLED
+    using namespace BOOST_INTERNAL_NS;
+#endif
+}
+
+#define USDSHADE_NAMESPACE_OPEN_SCOPE   namespace USDSHADE_INTERNAL_NS {
+#define USDSHADE_NAMESPACE_CLOSE_SCOPE  }
+#define USDSHADE_NAMESPACE_USING_DIRECTIVE using namespace PXR_NS;
+
+#endif // PXR_USDSHADE_H

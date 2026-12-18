@@ -1,193 +1,102 @@
-set(PXR_PREFIX pxr/usd)
-set(PXR_PACKAGE usdShade)
+cmake_minimum_required(VERSION 3.23...4.2)
 
-pxr_library(usdShade
-    INCLUDE_SCHEMA_FILES
+# Default build type value.
+set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the build type")
 
-    LIBRARIES
-        tf
-        vt
-        js
-        sdf
-        sdr
-        usd
-        usdGeom
-        TBB::tbb
-    
-    PUBLIC_CLASSES
-        connectableAPIBehavior
-        input
-        output
-        shaderDefParser
-        shaderDefUtils
-        udimUtils
-        utils
-
-    PUBLIC_HEADERS
-        api.h
-        types.h
-
-    PYMODULE_CPPFILES
-        wrapInput.cpp
-        wrapOutput.cpp
-        wrapShaderDefParser.cpp
-        wrapShaderDefUtils.cpp
-        wrapTypes.cpp
-        wrapUdimUtils.cpp
-        wrapUtils.cpp
-
-    PYMODULE_FILES
-        __init__.py
-
-    DOXYGEN_FILES
-        overview.dox
+project(pxr-usd-shade
+    VERSION 0.26.11
+    HOMEPAGE_URL "https://github.com/untwine/pxr-usd-shade"
+    LANGUAGES C CXX
 )
 
-pxr_build_test(testUsdShadeHasConnectableAPI
-    LIBRARIES
-        tf
-        usdShade
-        usdGeom
-    CPPFILES
-        testenv/testUsdShadeHasConnectableAPI.cpp
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# Default options.
+option(BUILD_SHARED_LIBS "Build Shared Library" ON)
+option(BUILD_PYTHON_BINDINGS "Build Python Bindings" ON)
+option(BUILD_TESTS "Build tests" OFF)
+option(ENABLE_PRECOMPILED_HEADERS "Enable precompiled headers." OFF)
+
+if (NOT BUILD_SHARED_LIBS)
+    add_compile_definitions(PXR_STATIC)
+endif()
+
+include(GNUInstallDirs)
+
+if (NOT MSVC)
+    # Match upstream's baselines: Apple's clang and aarch64 GCC otherwise fuse multiply-adds.
+    add_compile_options(-ffp-contract=off)
+endif()
+
+if (WIN32)
+    # Prevent WinDef.h from defining min/max macros.
+    add_definitions(-DNOMINMAX)
+
+    # Exclude unnecessary Windows APIs for faster builds and fewer macro conflicts.
+    add_definitions(-DWIN32_LEAN_AND_MEAN)
+
+    # Disable /Zc:inline in VS 2019+ to retain "arch_ctor_<name>" symbols in release.
+    # https://developercommunity.visualstudio.com/t/914943
+    if (MSVC_VERSION GREATER_EQUAL 1920)
+        set(CMAKE_CXX_FLAGS "/Zc:inline- ${CMAKE_CXX_FLAGS}")
+    else()
+        set(CMAKE_CXX_FLAGS "/Zc:inline ${CMAKE_CXX_FLAGS}")
+    endif()
+
+    # Disable harmless Visual Studio warning C4003 (non-standard preprocessor).
+    # https://developercommunity.visualstudio.com/t/364698
+    set(CMAKE_CXX_FLAGS "/wd4003 ${CMAKE_CXX_FLAGS}")
+endif()
+
+find_package(pxr-tf 0.26.11 EXACT REQUIRED)
+find_package(pxr-vt 0.26.11 EXACT REQUIRED)
+find_package(pxr-js 0.26.11 EXACT REQUIRED)
+find_package(pxr-sdf 0.26.11 EXACT REQUIRED)
+find_package(pxr-sdr 0.26.11 EXACT REQUIRED)
+find_package(pxr-usd 0.26.11 EXACT REQUIRED)
+find_package(pxr-usd-geom 0.26.11 EXACT REQUIRED)
+find_package(TBB 2017.0 REQUIRED)
+
+if(BUILD_PYTHON_BINDINGS)
+    add_compile_definitions(PXR_PYTHON_SUPPORT_ENABLED=1)
+    find_package(pxr-boost 0.26.11 EXACT REQUIRED)
+
+    if (NOT CMAKE_INSTALL_PYTHON_LIBDIR)
+        set(py_version "${Python_VERSION_MAJOR}.${Python_VERSION_MINOR}")
+        set(CMAKE_INSTALL_PYTHON_LIBDIR
+            "${CMAKE_INSTALL_LIBDIR}/python${py_version}/site-packages"
+            CACHE INTERNAL "Installation Python library path.")
+    endif ()
+endif()
+
+add_subdirectory(src)
+
+# Build and setup tests if required.
+if (BUILD_TESTS)
+    # Python is needed to run the tests.
+    find_package(Python COMPONENTS Interpreter Development REQUIRED)
+
+    enable_testing()
+    add_subdirectory(test)
+endif()
+
+include(CMakePackageConfigHelpers)
+
+configure_package_config_file(
+    "cmake/pxr-usd-shade-config.cmake.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/pxr-usd-shade-config.cmake"
+    INSTALL_DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/cmake/pxr-usd-shade
 )
 
-pxr_test_scripts(
-    testenv/testUsdShadeBinding.py
-    testenv/testUsdShadeConnectability.py
-    testenv/testUsdShadeConnectableAPIBehavior.py
-    testenv/testUsdShadeCoordSysAPI.py
-    testenv/testUsdShadeCoordSysAPIDeprecated.py
-    testenv/testUsdShadeGetValueProducingAttribute.py
-    testenv/testUsdShadeInterfaceInputConsumers.py
-    testenv/testUsdShadeMaterialBinding.py
-    testenv/testUsdShadeMaterialOutputs.py
-    testenv/testUsdShadeMaterialBindFaceSubset.py
-    testenv/testUsdShadeMaterialAuthoring.py
-    testenv/testUsdShadeMaterialBaseMaterial.py
-    testenv/testUsdShadeMaterialSpecializesBaseComposition.py
-    testenv/testUsdShadeNodeGraphs.py
-    testenv/testUsdShadeShaders.py
-    testenv/testUsdShadeShaderDef.py
-    testenv/testUsdShadeUdimUtils.py
+write_basic_package_version_file(
+    "pxr-usd-shade-config-version.cmake"
+    COMPATIBILITY AnyNewerVersion
 )
 
-pxr_register_test(testUsdShadeBinding
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdShadeBinding"
-    EXPECTED_RETURN_CODE 0
-)
-
-pxr_register_test(testUsdShadeConnectableAPIBehavior
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdShadeConnectableAPIBehavior"
-    TESTENV testenv/testUsdShadeConnectableAPIBehavior
-    EXPECTED_RETURN_CODE 0
-)
-
-pxr_register_test(testUsdShadeCoordSysAPI
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdShadeCoordSysAPI"
-    TESTENV testenv/testUsdShadeCoordSysAPI
-    EXPECTED_RETURN_CODE 0
-)
-
-pxr_register_test(testUsdShadeGetValueProducingAttribute
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdShadeGetValueProducingAttribute"
-    TESTENV testenv/testUsdShadeGetValueProducingAttribute
-    EXPECTED_RETURN_CODE 0
-)
-
-pxr_register_test(testUsdShadeMaterialAuthoring
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdShadeMaterialAuthoring"
-    TESTENV testenv/testUsdShadeMaterialAuthoring
-    DIFF_COMPARE char_shading.usda char_shading_compact.usda
-    EXPECTED_RETURN_CODE 0
-)
-
-pxr_register_test(testUsdShadeMaterialBinding
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdShadeMaterialBinding"
-    TESTENV testenv/testUsdShadeMaterialBinding
-    EXPECTED_RETURN_CODE 0
-)
-
-pxr_register_test(testUsdShadeMaterialOutputs
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdShadeMaterialOutputs"
-    EXPECTED_RETURN_CODE 0
-)
-
-pxr_register_test(testUsdShadeMaterialBindFaceSubset
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdShadeMaterialBindFaceSubset"
-    TESTENV testenv/testUsdShadeMaterialBindFaceSubset
-    DIFF_COMPARE SphereWithMaterialBind.usda
-    EXPECTED_RETURN_CODE 0
-)
-
-pxr_register_test(testUsdShadeShaders
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdShadeShaders"
-    EXPECTED_RETURN_CODE 0
-)
-
-pxr_register_test(testUsdShadeShaderDef
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdShadeShaderDef"
-    TESTENV testenv/testUsdShadeShaderDef
-    EXPECTED_RETURN_CODE 0
-)
-
-pxr_register_test(testUsdShadeNodeGraphs
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdShadeNodeGraphs"
-    EXPECTED_RETURN_CODE 0
-)
-
-pxr_register_test(testUsdShadeMaterialBaseMaterial
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdShadeMaterialBaseMaterial"
-    TESTENV testenv/testUsdShadeMaterialBaseMaterial
-    EXPECTED_RETURN_CODE 0
-    DIFF_COMPARE test_base_material_specializes.usda
-)
-
-pxr_register_test(testUsdShadeMaterialSpecializesBaseComposition
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdShadeMaterialSpecializesBaseComposition"
-    TESTENV testenv/testUsdShadeMaterialSpecializesBaseComposition
-    EXPECTED_RETURN_CODE 0
-)
-
-pxr_register_test(testUsdShadeInterfaceInputConsumers
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdShadeInterfaceInputConsumers"
-    EXPECTED_RETURN_CODE 0
-)
-
-pxr_register_test(testUsdShadeConnectability
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdShadeConnectability"
-    EXPECTED_RETURN_CODE 0
-)
-
-pxr_register_test(testUsdShadeHasConnectableAPI
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdShadeHasConnectableAPI"
-    EXPECTED_RETURN_CODE 0
-)
-
-pxr_register_test(testUsdShadeConnectability_OldEncoding
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdShadeConnectability"
-    EXPECTED_RETURN_CODE 0
-)
-
-pxr_register_test(testUsdShadeUdimUtils
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdShadeUdimUtils"
-    TESTENV testenv/testUsdShadeUdimUtils
-    EXPECTED_RETURN_CODE 0
+install(
+    FILES
+        "${CMAKE_CURRENT_BINARY_DIR}/pxr-usd-shade-config.cmake"
+        "${CMAKE_CURRENT_BINARY_DIR}/pxr-usd-shade-config-version.cmake"
+    DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/cmake/pxr-usd-shade
 )
